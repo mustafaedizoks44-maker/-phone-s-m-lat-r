@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>iPhone Duo Simülasyonu</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Sacramento&display=swap');
+*{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,system-ui,sans-serif}
+body{min-height:100vh;background:#1b2130;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:10px;color:#fff}
+#device{width:min(96vw,880px,125vh);aspect-ratio:1.42;background:#000;border:4px solid #8d8f96;border-radius:34px;padding:8px;position:relative;transition:width .6s,aspect-ratio .6s,transform .6s}
+#device.closed{width:min(80vw,380px,60vh);aspect-ratio:.7}
+#device.anim{transform:perspective(1200px) rotateY(24deg)}
+#screen{width:100%;height:100%;border-radius:24px;overflow:hidden;position:relative;container-type:size;background:var(--wall);--wall:linear-gradient(150deg,#23408e,#8e5bb5 55%,#f2a679)}
+#device:not(.closed) #screen:after{content:"";position:absolute;left:50%;top:0;bottom:0;width:2px;background:#0002;pointer-events:none;z-index:9}
+#bar{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;padding:6px 18px;font-size:13px;font-weight:600;z-index:2;text-shadow:0 0 4px #0008}
+#home{position:absolute;inset:34px 16px 40px;display:grid;grid-template-columns:repeat(5,1fr);align-content:start;gap:4cqh 8px;overflow:auto}
+.closed #home{grid-template-columns:repeat(3,1fr)}
+.ic{background:none;border:0;color:#fff;font-size:12px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:5px}
+.ic b{width:56px;height:56px;border-radius:15px;display:grid;place-items:center;font-size:30px}
+#app{position:absolute;inset:0;background:#f2f2f7;color:#111;display:flex;flex-direction:column;transform:scale(0);opacity:0;transition:.3s;z-index:3}
+#app.on{transform:none;opacity:1}
+.dark #app{background:#111;color:#eee}
+#title{padding:8px 16px;font-weight:700}
+#body{flex:1;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:0 10px 8px}
+iframe,video{flex:1;width:100%;border:0;background:#000;border-radius:10px;min-height:0}
+input,textarea,select{width:100%;padding:10px;border:1px solid #8886;border-radius:10px;background:#fff;color:#111;font-size:15px}
+textarea{flex:1}
+.btn{padding:9px 14px;border:0;border-radius:10px;background:#0a6cff;color:#fff;font-size:15px;cursor:pointer}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#homebar{position:absolute;bottom:6px;left:35%;right:35%;height:22px;background:none;border:0;cursor:pointer;z-index:5}
+#homebar:after{content:"";display:block;height:5px;border-radius:5px;background:#999}
+#hello{position:absolute;inset:0;background:#000;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;transition:opacity .7s}
+#hello svg{width:80%}
+#hello text{font:110px Sacramento,cursive;fill:transparent;stroke:#fff;stroke-width:2;stroke-dasharray:900;stroke-dashoffset:900;animation:draw 3s forwards}
+#hello small{color:#999}
+@keyframes draw{80%{stroke-dashoffset:0;fill:transparent}100%{stroke-dashoffset:0;fill:#fff}}
+#dim{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:30}
+.calc{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;flex:1}
+.calc button{border:0;border-radius:10px;font-size:18px;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="device"><div id="screen">
+  <div id="bar"><span id="clock"></span><span>5G 🔋</span></div>
+  <div id="home"></div>
+  <div id="app"><div id="title"></div><div id="body"></div></div>
+  <button id="homebar" aria-label="Ana ekran"></button>
+  <div id="hello"><svg viewBox="0 0 400 180"><text x="200" y="120" text-anchor="middle">hello</text></svg><small>Açmak için dokun</small></div>
+  <div id="dim"></div>
+</div></div>
+<button class="btn" id="fold">Telefonu katla</button>
+<script>
+const $=s=>document.querySelector(s);
+const save=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const load=k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}};
+let stop=()=>{}, shots=[];
+const frame=src=>`<iframe src="${src}" allow="autoplay;encrypted-media;fullscreen;picture-in-picture;geolocation" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+const field=(ph)=>`<div class="row" style="flex-wrap:nowrap"><input id="q" placeholder="${ph}"><button class="btn" id="go">Git</button></div>`;
+function bind(fn){$('#go').onclick=()=>fn($('#q').value.trim());$('#q').onkeydown=e=>{if(e.key==='Enter')$('#go').click()}}
+
+const apps={
+'Ayarlar':['⚙️','#8e8e93',b=>{
+  b.innerHTML=`<label class="row">Karanlık mod <button class="btn" id="dk">Aç / Kapat</button></label>
+  <label>Parlaklık<input type="range" id="br" min="30" max="100" value="${100-$('#dim').style.opacity*100}"></label>
+  <label>Duvar kağıdı<select id="wp"><option value="">Seç</option><option value="linear-gradient(150deg,#23408e,#8e5bb5 55%,#f2a679)">Gün batımı</option><option value="linear-gradient(160deg,#050a1f,#1d3b6e)">Gece mavisi</option><option value="linear-gradient(160deg,#0f766e,#a7f3d0)">Deniz</option></select></label>
+  <p>iPhone Duo (simülasyon). İç ekran 7,6 inç, dış ekran 5,4 inç.</p>`;
+  $('#dk').onclick=()=>$('#screen').classList.toggle('dark');
+  $('#br').oninput=e=>$('#dim').style.opacity=(100-e.target.value)/100;
+  $('#wp').onchange=e=>e.target.value&&$('#screen').style.setProperty('--wall',e.target.value);
+}],
+'YouTube':['▶️','#f00',b=>{
+  b.innerHTML=field('YouTube video linki yapıştır')+frame('https://www.youtube.com/embed/aqz-KE-bpKQ');
+  bind(v=>{const m=v.match(/(?:v=|youtu\.be\/|shorts\/|live\/|embed\/)([\w-]{11})/);
+    if(m)b.querySelector('iframe').src=`https://www.youtube.com/embed/${m[1]}?autoplay=1`;
+    else $('#q').value='',$('#q').placeholder='Geçerli bir video linki yapıştır'});
+}],
+'Chrome':['🌐','#fff',b=>{
+  b.innerHTML=field('Google’da ara veya adres yaz')+frame('https://www.google.com/webhp?igu=1');
+  bind(v=>{if(!v)return;b.querySelector('iframe').src=/^https?:\/\//.test(v)?v:/^\S+\.\S+$/.test(v)?'https://'+v:'https://www.google.com/search?igu=1&q='+encodeURIComponent(v)});
+}],
+'Haritalar':['🗺️','#34a853',b=>{
+  b.innerHTML=field('Yer ara')+frame('https://maps.google.com/maps?q=İstanbul&output=embed');
+  bind(v=>v&&(b.querySelector('iframe').src=`https://maps.google.com/maps?q=${encodeURIComponent(v)}&output=embed`));
+}],
+'Vikipedi':['📚','#555',b=>b.innerHTML=frame('https://tr.m.wikipedia.org')],
+'Kamera':['📷','#333',b=>{
+  b.innerHTML='<video autoplay playsinline muted></video><button class="btn" id="snap">Fotoğraf çek</button>';
+  const v=b.querySelector('video');let s,closed=false;
+  stop=()=>{closed=true;s&&s.getTracks().forEach(t=>t.stop())};
+  navigator.mediaDevices?.getUserMedia({video:true}).then(x=>{if(closed)return x.getTracks().forEach(t=>t.stop());s=v.srcObject=x}).catch(()=>$('#title').textContent='Kameraya izin verilmedi');
+  $('#snap').onclick=()=>{if(!v.videoWidth)return;const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);shots.push(c.toDataURL('image/jpeg'));$('#title').textContent=shots.length+' fotoğraf çekildi'};
+}],
+'Fotoğraflar':['🌸','#fff',b=>b.innerHTML=shots.length?'<div class="row">'+shots.map(s=>`<img src="${s}" width="46%" alt="Çekilen fotoğraf">`).join('')+'</div>':'<p>Henüz fotoğraf yok. Kamera’dan bir tane çek.</p>'],
+'Notlar':['📝','#ffcc00',b=>{b.innerHTML='<textarea placeholder="Notunu yaz"></textarea>';const t=b.firstChild;t.value=load('not');t.oninput=()=>save('not',t.value)}],
+'Hesap':['🧮','#ff9500',b=>{
+  b.innerHTML='<input id="out" readonly value=""><div class="calc">'+[...'789/456*123-C0.+='].map(k=>`<button>${k}</button>`).join('')+'</div>';
+  b.querySelector('.calc').onclick=e=>{const k=e.target.textContent,o=$('#out');if(k.length>1)return;
+    if(k==='C')o.value='';else if(k==='='){try{o.value=Function('return '+o.value.replace(/\b0+(?=\d)/g,''))()}catch(x){o.value='Hata'}}else o.value=(o.value==='Hata'?'':o.value)+k};
+}],
+'Müzik':['🎵','#fa2d55',b=>{
+  b.innerHTML='<p>Mini piyano</p><div class="row">'+['Do','Re','Mi','Fa','Sol','La','Si'].map((n,i)=>`<button class="btn" data-f="${[262,294,330,349,392,440,494][i]}">${n}</button>`).join('')+'</div>';
+  const a=new (window.AudioContext||window.webkitAudioContext)();stop=()=>a.close();
+  b.onclick=e=>{const f=e.target.dataset.f;if(!f)return;a.resume();const o=a.createOscillator(),g=a.createGain();o.frequency.value=f;o.connect(g).connect(a.destination);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+.8);o.start();o.stop(a.currentTime+.8)};
+}]
+};
+for(const [name,[icon,color]] of Object.entries(apps)){
+  const el=document.createElement('button');el.className='ic';
+  el.innerHTML=`<b style="background:${color}">${icon}</b>${name}`;
+  el.onclick=()=>open(name);$('#home').append(el);
+}
+function close(){stop();stop=()=>{};$('#app').classList.remove('on');$('#body').innerHTML='';$('#body').onclick=null}
+function open(n){close();$('#title').textContent=n;apps[n][2]($('#body'));$('#app').classList.add('on');$('#app').style.padding='28px 0 30px'}
+$('#homebar').onclick=close;
+$('#hello').onclick=()=>{$('#hello').style.opacity=0;setTimeout(()=>$('#hello').remove(),700)};
+const words=['merhaba','hello','bonjour','hola'];let w=0;
+const timer=setInterval(()=>{const t=$('#hello text');if(!t)return clearInterval(timer);const n=t.cloneNode();n.textContent=words[w++%4];t.replaceWith(n)},4000);
+$('#fold').onclick=()=>{const d=$('#device');d.classList.add('anim');setTimeout(()=>{d.classList.toggle('closed');d.classList.remove('anim');$('#fold').textContent=d.classList.contains('closed')?'Telefonu aç':'Telefonu katla'},350)};
+const tick=()=>$('#clock').textContent=new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'});tick();setInterval(tick,5000);
+</script>
+</body>
+</html>
